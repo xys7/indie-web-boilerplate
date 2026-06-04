@@ -20,14 +20,14 @@ export function Navbar() {
             href="#workspace"
             className="hidden rounded-full px-4 py-2 text-sm font-medium text-slate-700 transition-all hover:scale-[1.02] hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 sm:inline-flex"
           >
-            核心功能
+            {siteConfig.nav.workspaceLabel}
           </a>
           <a
             href="#pricing"
             className="inline-flex rounded-full px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:scale-[1.02]"
             style={{ backgroundColor: siteConfig.themeColor }}
           >
-            赞助/付费
+            {siteConfig.nav.pricingLabel}
           </a>
         </div>
       </nav>

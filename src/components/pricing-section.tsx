@@ -58,7 +58,7 @@ export function PricingSection() {
             className="mt-7 inline-flex h-12 w-full items-center justify-center rounded-[8px] px-5 text-sm font-semibold text-white transition-all hover:scale-[1.02]"
             style={{ backgroundColor: siteConfig.themeColor }}
           >
-            立即购买
+            {pricing.ctaText}
           </a>
         </div>
       </div>

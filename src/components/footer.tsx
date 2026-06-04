@@ -15,7 +15,7 @@ export function Footer() {
           rel="noreferrer"
           className="font-medium text-slate-700 transition-all hover:scale-[1.02] dark:text-slate-200"
         >
-          联系作者 / 反馈问题 / 进交流群
+          {siteConfig.footer.contactLabel}
         </a>
       </div>
     </footer>

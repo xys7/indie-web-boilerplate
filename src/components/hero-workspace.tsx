@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { siteConfig } from "@/config/site";
 
 export function HeroWorkspace() {
@@ -9,24 +9,64 @@ export function HeroWorkspace() {
   const [output, setOutput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [copyStatus, setCopyStatus] = useState(siteConfig.workspace.copyText);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const copyStatusTimerRef = useRef<number | null>(null);
 
   const canGenerate = useMemo(() => input.trim().length > 0 && !isLoading, [input, isLoading]);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+
+      if (copyStatusTimerRef.current) {
+        window.clearTimeout(copyStatusTimerRef.current);
+      }
+    };
+  }, []);
 
   async function handleGenerate() {
     if (!canGenerate) {
       return;
     }
 
+    const prompt = input.trim();
+    const abortController = new AbortController();
+
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = abortController;
     setIsLoading(true);
     setOutput("");
     setCopyStatus(siteConfig.workspace.copyText);
 
-    // 核心功能区：后续在这里接入真实 AI API。
-    // 可以把 input 发送到 /api/generate，并将接口返回内容写入 setOutput。
-    window.setTimeout(() => {
-      setOutput(`${siteConfig.workspace.mockResult}\n\n你的输入：${input.trim()}`);
-      setIsLoading(false);
-    }, 2000);
+    try {
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ input: prompt }),
+        signal: abortController.signal,
+      });
+
+      const data = (await response.json()) as { result?: string; error?: string };
+
+      if (!response.ok || !data.result) {
+        throw new Error(data.error || "Generate failed");
+      }
+
+      setOutput(data.result);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
+
+      setOutput(siteConfig.workspace.errorText);
+    } finally {
+      if (abortControllerRef.current === abortController) {
+        abortControllerRef.current = null;
+        setIsLoading(false);
+      }
+    }
   }
 
   async function handleCopy() {
@@ -34,9 +74,21 @@ export function HeroWorkspace() {
       return;
     }
 
-    await navigator.clipboard.writeText(output);
-    setCopyStatus("已复制");
-    window.setTimeout(() => setCopyStatus(siteConfig.workspace.copyText), 1600);
+    if (copyStatusTimerRef.current) {
+      window.clearTimeout(copyStatusTimerRef.current);
+    }
+
+    try {
+      await navigator.clipboard.writeText(output);
+      setCopyStatus(siteConfig.workspace.copySuccessText);
+    } catch {
+      setCopyStatus(siteConfig.workspace.copyErrorText);
+    }
+
+    copyStatusTimerRef.current = window.setTimeout(() => {
+      setCopyStatus(siteConfig.workspace.copyText);
+      copyStatusTimerRef.current = null;
+    }, 1600);
   }
 
   return (

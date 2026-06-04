@@ -5,6 +5,7 @@ import { Analytics } from "@/components/analytics";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteConfig.siteUrl),
   title: {
     default: siteConfig.name,
     template: `%s | ${siteConfig.name}`,
@@ -14,6 +15,8 @@ export const metadata: Metadata = {
   openGraph: {
     title: siteConfig.name,
     description: siteConfig.description,
+    url: siteConfig.siteUrl,
+    images: siteConfig.ogImage ? [siteConfig.ogImage] : undefined,
     type: "website",
   },
 };

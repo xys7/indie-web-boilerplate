@@ -8,7 +8,7 @@
 
 - 单页式首页结构，包含导航栏、Hero、核心工作台、定价卡片和页脚。
 - 全局配置文件驱动业务内容，方便一键换肤和批量复用。
-- Mock AI 工作台，支持输入、2 秒 loading、模拟输出和一键复制。
+- Mock AI 工作台，支持输入、服务端模拟输出、loading 状态和一键复制。
 - 响应式布局，适配手机端、小红书内置浏览器和桌面端。
 - 定价模块动态读取价格、原价、功能列表和支付链接。
 - 支持 Umami / 百度统计脚本注入，也可以关闭统计。
@@ -37,9 +37,12 @@
 ├── postcss.config.mjs
 ├── eslint.config.mjs
 ├── tsconfig.json
-├── prd.txt
+├── .env.example
 └── src
     ├── app
+    │   ├── api
+    │   │   └── generate
+    │   │       └── route.ts
     │   ├── globals.css
     │   ├── layout.tsx
     │   └── page.tsx
@@ -106,6 +109,8 @@ src/config/site.ts
 ```ts
 name: "产品名称占位符",
 description: "一句话吸引人的产品副标题，一键解决你的高频痛点。",
+siteUrl: "https://example.com",
+ogImage: "",
 themeColor: "#3B82F6",
 keywords: ["AI 工具", "独立开发", "效率工具", "Web 产品模板"],
 contactUrl: "https://example.com/contact",
@@ -113,9 +118,26 @@ contactUrl: "https://example.com/contact",
 
 - `name`：产品名称，会用于导航栏、页面标题、页脚版权。
 - `description`：产品描述，会用于首页文案和 SEO metadata。
+- `siteUrl`：线上站点地址，会用于 metadata 和 Open Graph。
+- `ogImage`：社交分享图地址，留空时不注入 Open Graph 图片。
 - `themeColor`：品牌主色，按钮、标签、强调色会读取这个值。
 - `keywords`：SEO 关键词。
 - `contactUrl`：页脚的联系作者、反馈问题、进交流群链接。
+
+### 通用文案
+
+```ts
+nav: {
+  workspaceLabel: "核心功能",
+  pricingLabel: "赞助/付费",
+},
+footer: {
+  contactLabel: "联系作者 / 反馈问题 / 进交流群",
+},
+```
+
+- `nav`：顶部导航按钮文案。
+- `footer.contactLabel`：页脚联系入口文案。
 
 ### Hero 文案
 
@@ -141,14 +163,18 @@ workspace: {
   emptyText: "生成后的内容会显示在这里。",
   generateText: "开始生成",
   loadingText: "生成中...",
+  errorText: "生成失败，请稍后重试。",
   copyText: "一键复制",
+  copySuccessText: "已复制",
+  copyErrorText: "复制失败，请手动复制",
   mockResult: "这是一个模拟生成结果...",
 },
 ```
 
 - `inputPlaceholder`：输入框占位内容，建议换成当前产品最典型的使用示例。
-- `mockResult`：当前前端模拟结果，后续接入真实 AI API 后可以删除或作为 fallback。
-- `generateText` / `loadingText` / `copyText`：工作台按钮文案。
+- `mockResult`：当前服务端 mock 结果，后续接入真实 AI API 后可以删除或作为 fallback。
+- `generateText` / `loadingText` / `errorText`：生成流程文案。
+- `copyText` / `copySuccessText` / `copyErrorText`：复制按钮状态文案。
 
 ### 定价配置
 
@@ -162,6 +188,7 @@ pricing: {
   currency: "¥",
   period: "一次购买",
   features: ["无限次使用高级功能", "解锁独家爆款模板", "持续更新与技术支持"],
+  ctaText: "立即购买",
   payUrl: "https://mianbaoduo.com/o/example",
 },
 ```
@@ -169,6 +196,7 @@ pricing: {
 - `price`：现价。
 - `originalPrice`：划线原价。
 - `features`：权益列表，会自动渲染。
+- `ctaText`：购买按钮文案。
 - `payUrl`：购买按钮跳转地址，可替换为面包多、爱发电、小报童、知识星球等链接。
 
 ### 统计配置
@@ -189,7 +217,7 @@ analytics: {
 
 ## 环境变量
 
-可以新建 `.env.local` 配置统计信息：
+项目提供了 `.env.example` 作为环境变量模板。复制为 `.env.local` 后配置统计信息：
 
 ```bash
 NEXT_PUBLIC_ANALYTICS_PROVIDER=none
@@ -216,21 +244,27 @@ NEXT_PUBLIC_ANALYTICS_ID=your-baidu-hm-id
 
 ## 接入真实 AI API
 
-当前工作台是前端 Mock，逻辑在：
+当前工作台是服务端 Mock，前端逻辑在：
 
 ```txt
 src/components/hero-workspace.tsx
+```
+
+Mock 接口在：
+
+```txt
+src/app/api/generate/route.ts
 ```
 
 当前流程：
 
 1. 用户输入内容。
 2. 点击开始生成。
-3. 按钮进入 loading 状态。
-4. 2 秒后输出 `siteConfig.workspace.mockResult`。
-5. 用户可以点击一键复制。
+3. 前端把输入提交给 `/api/generate`。
+4. 接口等待 2 秒后返回 `siteConfig.workspace.mockResult` 和用户输入。
+5. 前端展示结果，用户可以点击一键复制。
 
-后续接入真实 AI API 时，建议做法是新增服务端接口：
+后续接入真实 AI API 时，建议保留这个服务端接口，并替换其中的 mock 逻辑：
 
 ```txt
 src/app/api/generate/route.ts
@@ -246,11 +280,10 @@ src/app/api/generate/route.ts
 
 不要在 `hero-workspace.tsx` 里直接调用第三方 AI API，也不要把私钥写入 `NEXT_PUBLIC_*` 环境变量。
 
-前端替换位置在 `handleGenerate`：
+服务端替换位置在 `POST`：
 
 ```ts
-// 核心功能区：后续在这里接入真实 AI API。
-// 可以把 input 发送到 /api/generate，并将接口返回内容写入 setOutput。
+// 后续接入真实 AI API 时，在这里读取服务端私有环境变量并请求模型。
 ```
 
 ## 页面组件说明
@@ -284,10 +317,24 @@ src/components/hero-workspace.tsx
 - 首屏 Hero 文案。
 - 输入框、生成按钮、输出卡片。
 - Loading 状态。
-- Mock 生成结果。
-- 一键复制。
+- 调用 `/api/generate` 获取生成结果。
+- 一键复制，并处理复制失败状态。
 
-这是后续接入 AI API 的核心位置。
+这是核心交互位置，后续通常只需要保持请求 `/api/generate` 的结构稳定。
+
+### `Generate API`
+
+文件：
+
+```txt
+src/app/api/generate/route.ts
+```
+
+功能：
+
+- 校验用户输入。
+- 返回 2 秒延迟后的 mock 结果。
+- 预留服务端接入真实 AI API 的位置。
 
 ### `PricingSection`
 
@@ -301,7 +348,7 @@ src/components/pricing-section.tsx
 
 - SaaS 风格定价卡片。
 - 显示限时特惠、热门推荐、现价、原价、权益列表。
-- 购买按钮跳转到 `siteConfig.pricing.payUrl`。
+- 购买按钮文案和跳转地址读取 `siteConfig.pricing`。
 
 ### `Analytics`
 
@@ -329,7 +376,7 @@ src/components/footer.tsx
 
 - 自动读取当前年份。
 - 显示 `siteConfig.name`。
-- 预留联系作者、反馈问题、进交流群入口。
+- 联系入口文案和地址读取 `siteConfig.footer` 与 `siteConfig.contactUrl`。
 
 ## 样式与主题
 
@@ -362,13 +409,14 @@ themeColor: "#3B82F6",
 
 1. 复制整个项目目录。
 2. 修改 `package.json` 的 `name`。
-3. 修改 `src/config/site.ts` 中的产品名、描述、品牌色、Hero 文案、价格、支付链接、联系方式。
-4. 修改 `workspace.inputPlaceholder`，让示例输入匹配新产品。
-5. 修改 `workspace.mockResult`，让模拟结果贴合新产品。
-6. 如需真实 AI，新增 `/api/generate` 服务端接口。
-7. 配置 `.env.local` 中的统计参数。
-8. 运行 `npm run lint` 和 `npm run build`。
-9. 部署到 Vercel、Cloudflare Pages、Netlify 或自有服务器。
+3. 修改 `src/config/site.ts` 中的产品名、描述、站点地址、品牌色、Hero 文案、价格、支付链接、联系方式。
+4. 修改 `nav`、`footer`、`pricing.ctaText` 等通用文案。
+5. 修改 `workspace.inputPlaceholder`，让示例输入匹配新产品。
+6. 修改 `workspace.mockResult`，让模拟结果贴合新产品。
+7. 如需真实 AI，替换 `src/app/api/generate/route.ts` 中的 mock 逻辑。
+8. 复制 `.env.example` 为 `.env.local`，配置统计参数。
+9. 运行 `npm run lint` 和 `npm run build`。
+10. 部署到 Vercel、Cloudflare Pages、Netlify 或自有服务器。
 
 ## 部署建议
 
@@ -402,8 +450,10 @@ npm run start
 
 - 已替换 `siteConfig.name`。
 - 已替换 `siteConfig.description`。
+- 已替换 `siteConfig.siteUrl`，如需社交分享图也已替换 `siteConfig.ogImage`。
 - 已替换 `siteConfig.themeColor`。
 - 已替换 Hero 文案。
+- 已替换导航、页脚和购买按钮文案。
 - 已替换输入框示例和 Mock 输出。
 - 已替换定价和权益列表。
 - 已替换 `siteConfig.pricing.payUrl`。
